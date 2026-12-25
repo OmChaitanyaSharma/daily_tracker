@@ -15,7 +15,7 @@ export function Snowfall() {
 
     let width = window.innerWidth;
     let height = window.innerHeight;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const setupCanvas = () => {
       width = window.innerWidth;
@@ -29,32 +29,27 @@ export function Snowfall() {
 
     setupCanvas();
 
-    // Original calm, subtle snowfall settings
-    const numParticles = 40;
-    const flakeChars = ['❄', '❅', '❆'];
+    // Subtle crystalline dust / winter motes instead of heavy glyph characters
+    const numParticles = 34;
     const particles: Array<{
       x: number;
       y: number;
-      size: number;
+      radius: number;
       speed: number;
       wind: number;
       opacity: number;
-      char: string;
-      rotation: number;
-      rotSpeed: number;
+      phase: number;
     }> = [];
 
     for (let i = 0; i < numParticles; i++) {
       particles.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        size: Math.random() * 12 + 6, // 6px to 18px
-        speed: Math.random() * 0.4 + 0.1, // gentle, peaceful drift
-        wind: (Math.random() - 0.5) * 0.3, // soft horizontal drift
-        opacity: Math.random() * 0.3 + 0.1, // subtle 0.1 to 0.4 opacity
-        char: flakeChars[Math.floor(Math.random() * flakeChars.length)],
-        rotation: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 0.02
+        radius: Math.random() * 1.4 + 0.5,
+        speed: Math.random() * 0.24 + 0.08,
+        wind: (Math.random() - 0.5) * 0.14,
+        opacity: Math.random() * 0.24 + 0.06,
+        phase: Math.random() * Math.PI * 2
       });
     }
 
@@ -65,39 +60,35 @@ export function Snowfall() {
     window.addEventListener('resize', handleResize);
 
     let animationFrameId: number;
+    let tick = 0;
 
     const draw = () => {
       ctx.clearRect(0, 0, width, height);
-      
-      const isDark = document.documentElement.classList.contains('dark');
-      // Icy blue (blue-300 in dark mode, blue-400 in light mode)
-      const fillStyle = isDark ? '147, 197, 253' : '96, 165, 250';
+      tick += 0.008;
+
+      const textMain = getComputedStyle(document.documentElement).getPropertyValue('--text-main').trim();
+      const rgbMatch = textMain.startsWith('#') && textMain.length === 7
+        ? `${parseInt(textMain.slice(1, 3), 16)}, ${parseInt(textMain.slice(3, 5), 16)}, ${parseInt(textMain.slice(5, 7), 16)}`
+        : '192, 202, 245';
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rotation);
-        
-        ctx.fillStyle = `rgba(${fillStyle}, ${p.opacity})`;
-        ctx.font = `${p.size}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(p.char, 0, 0);
-        
-        ctx.restore();
+        const shimmer = 0.75 + 0.25 * Math.sin(tick + p.phase);
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${rgbMatch}, ${(p.opacity * shimmer).toFixed(3)})`;
+        ctx.fill();
 
         p.y += p.speed;
-        p.x += p.wind;
-        p.rotation += p.rotSpeed;
+        p.x += p.wind + Math.sin(tick * 0.7 + p.phase) * 0.08;
 
-        if (p.y > height + p.size) {
-          p.y = -p.size;
+        if (p.y > height + 6) {
+          p.y = -6;
           p.x = Math.random() * width;
         }
-        if (p.x > width + p.size) p.x = -p.size;
-        if (p.x < -p.size) p.x = width + p.size;
+        if (p.x > width + 6) p.x = -6;
+        if (p.x < -6) p.x = width + 6;
       }
 
       animationFrameId = requestAnimationFrame(draw);
@@ -114,7 +105,7 @@ export function Snowfall() {
   return (
     <canvas
       ref={canvasRef}
-      className="fixed inset-0 pointer-events-none z-0 opacity-80"
+      className="fixed inset-0 pointer-events-none z-0 opacity-70"
       aria-hidden="true"
     />
   );

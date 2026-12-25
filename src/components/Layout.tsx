@@ -318,18 +318,39 @@ export function Layout() {
             : "-translate-x-1/2 -translate-y-28 opacity-0 pointer-events-none"
         )}
       >
-        <div className="glass-panel pl-4 pr-3 sm:px-6 h-14 rounded-full flex items-center justify-between gap-1.5 sm:gap-8 shadow-sm">
-          <Link to="/" className="text-lg font-serif italic font-semibold text-text-main hover:opacity-80 transition-opacity shrink-0 min-h-[44px] inline-flex items-center px-1">
+        <div className="glass-panel pl-5 pr-3 sm:px-6 h-14 rounded-full flex items-center justify-between gap-2 sm:gap-8">
+          <Link to="/" className="text-2xl font-serif italic font-normal tracking-tight text-text-main hover:opacity-80 transition-opacity shrink-0 min-h-[44px] inline-flex items-center px-1">
             Progress<span className="text-accent-red">.</span>
           </Link>
           
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-text-muted">
-            <Link to="/highlight" className={clsx("hover:text-text-main transition-colors", (location.pathname === '/highlight' || location.pathname === '/highlight/journal') && "text-text-main font-semibold")}>Highlights</Link>
-            <Link to="/highlight/planner" className={clsx("hover:text-text-main transition-colors", (location.pathname === '/highlight/planner' || location.pathname === '/planner') && "text-text-main font-semibold")}>Planner</Link>
-            <Link to="/habits" className={clsx("hover:text-text-main transition-colors", location.pathname.startsWith('/habits') && "text-text-main font-semibold")}>Habits</Link>
-            <Link to="/goals" className={clsx("hover:text-text-main transition-colors", location.pathname.startsWith('/goals') && "text-text-main font-semibold")}>Goals</Link>
-            <Link to="/logs" className={clsx("hover:text-text-main transition-colors", location.pathname === '/logs' && "text-text-main font-semibold")}>Logs</Link>
-            <Link to="/settings" className={clsx("hover:text-text-main transition-colors", location.pathname === '/settings' && "text-text-main font-semibold")}>Settings</Link>
+          <nav className="hidden md:flex items-center gap-1 text-[13px] font-medium text-text-muted">
+            {[
+              { to: '/highlight', label: 'Highlights', key: '1', active: location.pathname === '/highlight' || location.pathname === '/highlight/journal' },
+              { to: '/highlight/planner', label: 'Planner', key: '2', active: location.pathname === '/highlight/planner' || location.pathname === '/planner' },
+              { to: '/habits', label: 'Habits', key: '3', active: location.pathname.startsWith('/habits') },
+              { to: '/goals', label: 'Goals', key: '4', active: location.pathname.startsWith('/goals') },
+              { to: '/logs', label: 'Logs', key: '5', active: location.pathname === '/logs' },
+              { to: '/settings', label: 'Settings', key: '6', active: location.pathname === '/settings' },
+            ].map(item => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={clsx(
+                  'group relative px-3.5 py-1.5 rounded-full transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] inline-flex items-center gap-1.5',
+                  item.active
+                    ? 'text-text-main bg-bg-base/70 border border-border-subtle shadow-sm font-semibold'
+                    : 'hover:text-text-main hover:bg-bg-base/40 border border-transparent'
+                )}
+              >
+                <span>{item.label}</span>
+                <span className={clsx(
+                  'text-[9px] font-mono tabular-nums transition-opacity duration-200',
+                  item.active ? 'opacity-50' : 'opacity-0 group-hover:opacity-40'
+                )}>
+                  {item.key}
+                </span>
+              </Link>
+            ))}
           </nav>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
@@ -648,7 +669,7 @@ export function Layout() {
         )}
       </header>
 
-      <main className="max-w-5xl mx-auto px-3.5 sm:px-6 pt-24 sm:pt-32 pb-20 w-full animate-fade-in flex-1 relative z-10">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-24 sm:pt-32 pb-24 w-full animate-fade-in flex-1 relative z-10">
         <Outlet />
       </main>
 

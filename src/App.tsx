@@ -3,6 +3,7 @@ import { useEffect, useState, lazy, Suspense } from 'react';
 import { Layout } from './components/Layout';
 import { AuthProvider } from './context/AuthContext';
 import { runDatabaseMigrations } from './utils/migrations';
+import { deduplicateScheduleSlots } from './utils/scheduleDefaults';
 
 // Code-split route components to eliminate monolithic bundle
 const Home = lazy(() => import('./pages/Home').then(m => ({ default: m.Home })));
@@ -33,6 +34,7 @@ export default function App() {
   useEffect(() => {
     async function init() {
       await runDatabaseMigrations();
+      await deduplicateScheduleSlots();
       setIsInitializing(false);
     }
     init().catch(console.error);

@@ -63,7 +63,8 @@ export function Settings() {
         goals: await db.goals.toArray(),
         goalMeasurements: await db.goalMeasurements.toArray(),
         exercises: await db.exercises.toArray(),
-        exerciseLogs: await db.exerciseLogs.toArray()
+        exerciseLogs: await db.exerciseLogs.toArray(),
+        codingLogs: await db.codingLogs.toArray()
       };
 
       const jsonStr = JSON.stringify(backupData, null, 2);
@@ -137,7 +138,8 @@ export function Settings() {
         db.goals,
         db.goalMeasurements,
         db.exercises,
-        db.exerciseLogs
+        db.exerciseLogs,
+        db.codingLogs
       ], async () => {
         if (Array.isArray(payload.dayEntries)) {
           const valid = sanitizeBackupRecords(payload.dayEntries, 'date');
@@ -189,6 +191,11 @@ export function Settings() {
           await db.exerciseLogs.clear();
           if (valid.length > 0) await db.exerciseLogs.bulkAdd(valid as any);
         }
+        if (Array.isArray(payload.codingLogs)) {
+          const valid = sanitizeBackupRecords(payload.codingLogs, 'id');
+          await db.codingLogs.clear();
+          if (valid.length > 0) await db.codingLogs.bulkAdd(valid as any);
+        }
       });
 
       if (payload.settings && typeof payload.settings === 'object') {
@@ -239,6 +246,7 @@ export function Settings() {
         db.habitLogs.clear(),
         db.hourLogs.clear(),
         db.exerciseLogs.clear(),
+        db.codingLogs.clear(),
         db.goalMeasurements.clear()
       ]);
 
@@ -259,6 +267,7 @@ export function Settings() {
           'habitLogs',
           'hourLogs',
           'exerciseLogs',
+          'codingLogs',
           'goalMeasurements'
         ]);
         await uploadLocalToCloud(user.uid, true);

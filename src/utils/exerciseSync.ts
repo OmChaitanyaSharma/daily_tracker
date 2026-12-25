@@ -175,48 +175,88 @@ export const EXERCISE_CONFIGS = WORKOUT_EXERCISES.map(w => ({
   trackingType: w.trackingType
 }));
 
+let inFlightSeedPromise: Promise<void> | null = null;
+
 export async function seedWorkoutRoutine(forceReset = true): Promise<void> {
-  if (forceReset) {
-    await db.exercises.clear();
-  }
+  if (inFlightSeedPromise) return inFlightSeedPromise;
 
-  const existingCount = await db.exercises.count();
-  if (existingCount > 0 && !forceReset) return;
+  inFlightSeedPromise = (async () => {
+    await db.transaction('rw', db.exercises, async () => {
+      if (forceReset) {
+        await db.exercises.clear();
+      }
 
-  const createdAt = new Date().toISOString();
-  const exercisesToSeed: Exercise[] = WORKOUT_EXERCISES.map(w => ({
-    id: crypto.randomUUID(),
-    name: w.name,
-    createdAt,
-    archived: false,
-    difficulty: w.difficulty,
-    trackingType: w.trackingType,
-    category: w.category,
-    targetSets: w.targetSets,
-    targetReps: w.targetReps,
-    perSetDesc: w.perSetDesc,
-    targetRepsNumeric: w.targetRepsNumeric,
-    restTime: w.restTime,
-    execution: w.execution,
-    order: w.order
-  }));
+      const existingCount = await db.exercises.count();
+      if (existingCount > 0 && !forceReset) return;
 
-  await db.exercises.bulkAdd(exercisesToSeed);
+      const createdAt = new Date().toISOString();
+      const exercisesToSeed: Exercise[] = WORKOUT_EXERCISES.map(w => ({
+        id: crypto.randomUUID(),
+        name: w.name,
+        createdAt,
+        archived: false,
+        difficulty: w.difficulty,
+        trackingType: w.trackingType,
+        category: w.category,
+        targetSets: w.targetSets,
+        targetReps: w.targetReps,
+        perSetDesc: w.perSetDesc,
+        targetRepsNumeric: w.targetRepsNumeric,
+        restTime: w.restTime,
+        execution: w.execution,
+        order: w.order
+      }));
+
+      await db.exercises.bulkAdd(exercisesToSeed);
+    });
+  })().finally(() => {
+    inFlightSeedPromise = null;
+  });
+
+  return inFlightSeedPromise;
 }
 
 /**
- * Ensures obsolete exercises are wiped and the 10 drills exist in exact 1-10 sequence.
+ * Ensures obsolete or duplicate exercises are purged and the 10 drills exist in exact 1-10 sequence.
  */
 export async function ensureWorkoutSequenceExact(): Promise<void> {
-  const existing = await db.exercises.toArray();
-  const active = existing.filter(e => !e.archived).sort((a, b) => (a.order || 0) - (b.order || 0));
+  if (inFlightSeedPromise) return inFlightSeedPromise;
 
-  const isExact = active.length === WORKOUT_EXERCISES.length &&
-    WORKOUT_EXERCISES.every((w, i) => active[i] && active[i].name === w.name && Boolean(active[i].perSetDesc));
+  inFlightSeedPromise = (async () => {
+    await db.transaction('rw', db.exercises, async () => {
+      const existing = await db.exercises.toArray();
+      const active = existing.filter(e => !e.archived).sort((a, b) => (a.order || 0) - (b.order || 0));
 
-  if (!isExact) {
-    await seedWorkoutRoutine(true);
-  }
+      const isExact = active.length === WORKOUT_EXERCISES.length &&
+        WORKOUT_EXERCISES.every((w, i) => active[i] && active[i].name === w.name && Boolean(active[i].perSetDesc));
+
+      if (!isExact) {
+        await db.exercises.clear();
+        const createdAt = new Date().toISOString();
+        const exercisesToSeed: Exercise[] = WORKOUT_EXERCISES.map(w => ({
+          id: crypto.randomUUID(),
+          name: w.name,
+          createdAt,
+          archived: false,
+          difficulty: w.difficulty,
+          trackingType: w.trackingType,
+          category: w.category,
+          targetSets: w.targetSets,
+          targetReps: w.targetReps,
+          perSetDesc: w.perSetDesc,
+          targetRepsNumeric: w.targetRepsNumeric,
+          restTime: w.restTime,
+          execution: w.execution,
+          order: w.order
+        }));
+        await db.exercises.bulkAdd(exercisesToSeed);
+      }
+    });
+  })().finally(() => {
+    inFlightSeedPromise = null;
+  });
+
+  return inFlightSeedPromise;
 }
 
 export async function syncExercisesScores(): Promise<void> {

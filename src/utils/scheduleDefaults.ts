@@ -193,52 +193,95 @@ export function isCurrentSlot(startTime: string, endTime: string): boolean {
   return currentMinutes >= startMinutes && currentMinutes < endMinutes;
 }
 
+let inFlightScheduleSeed: Promise<void> | null = null;
+
+/**
+ * Removes duplicate schedule slots created by concurrent StrictMode mounts while preserving completion dates.
+ */
+export async function deduplicateScheduleSlots(): Promise<void> {
+  await db.transaction('rw', db.scheduleSlots, async () => {
+    const all = await db.scheduleSlots.toArray();
+    const seen = new Map<string, ScheduleSlot>();
+    const toDelete: string[] = [];
+
+    for (const slot of all) {
+      const key = `${slot.dayOfWeek ?? -1}|${slot.date ?? ''}|${slot.startTime}|${slot.endTime}|${slot.title}`;
+      const existing = seen.get(key);
+      if (existing) {
+        // Merge completedDates into the kept record before removing duplicate
+        const mergedDates = Array.from(new Set([...(existing.completedDates || []), ...(slot.completedDates || [])]));
+        if (mergedDates.length !== (existing.completedDates || []).length) {
+          existing.completedDates = mergedDates;
+          await db.scheduleSlots.update(existing.id, { completedDates: mergedDates });
+        }
+        toDelete.push(slot.id);
+      } else {
+        seen.set(key, slot);
+      }
+    }
+
+    if (toDelete.length > 0) {
+      await db.scheduleSlots.bulkDelete(toDelete);
+    }
+  });
+}
+
 /**
  * Pre-populates the database with the user's master schedule and rest day schedules
  */
 export async function seedDefaultSchedule(forceReset = false): Promise<void> {
-  const existingCount = await db.scheduleSlots.count();
-  if (existingCount > 0 && !forceReset) return;
+  if (inFlightScheduleSeed) return inFlightScheduleSeed;
 
-  if (forceReset) {
-    await db.scheduleSlots.clear();
-  }
+  inFlightScheduleSeed = (async () => {
+    await db.transaction('rw', db.scheduleSlots, async () => {
+      const existingCount = await db.scheduleSlots.count();
+      if (existingCount > 0 && !forceReset) return;
 
-  const slotsToSeed: ScheduleSlot[] = [
-    // Master daily schedule (dayOfWeek: -1)
-    ...DEFAULT_MASTER_SCHEDULE.map((slot, index) => ({
-      id: crypto.randomUUID(),
-      startTime: slot.startTime,
-      endTime: slot.endTime,
-      title: slot.title,
-      deliverable: slot.deliverable,
-      dayOfWeek: -1,
-      order: index,
-      completedDates: []
-    })),
-    // Tuesday Rest Day schedule override (dayOfWeek: 2)
-    ...REST_DAY_SCHEDULE.map((slot, index) => ({
-      id: crypto.randomUUID(),
-      startTime: slot.startTime,
-      endTime: slot.endTime,
-      title: slot.title,
-      deliverable: slot.deliverable,
-      dayOfWeek: 2,
-      order: index,
-      completedDates: []
-    })),
-    // Thursday Rest Day schedule override (dayOfWeek: 4)
-    ...REST_DAY_SCHEDULE.map((slot, index) => ({
-      id: crypto.randomUUID(),
-      startTime: slot.startTime,
-      endTime: slot.endTime,
-      title: slot.title,
-      deliverable: slot.deliverable,
-      dayOfWeek: 4,
-      order: index,
-      completedDates: []
-    }))
-  ];
+      if (forceReset) {
+        await db.scheduleSlots.clear();
+      }
 
-  await db.scheduleSlots.bulkAdd(slotsToSeed);
+      const slotsToSeed: ScheduleSlot[] = [
+        // Master daily schedule (dayOfWeek: -1)
+        ...DEFAULT_MASTER_SCHEDULE.map((slot, index) => ({
+          id: crypto.randomUUID(),
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          title: slot.title,
+          deliverable: slot.deliverable,
+          dayOfWeek: -1,
+          order: index,
+          completedDates: []
+        })),
+        // Tuesday Rest Day schedule override (dayOfWeek: 2)
+        ...REST_DAY_SCHEDULE.map((slot, index) => ({
+          id: crypto.randomUUID(),
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          title: slot.title,
+          deliverable: slot.deliverable,
+          dayOfWeek: 2,
+          order: index,
+          completedDates: []
+        })),
+        // Thursday Rest Day schedule override (dayOfWeek: 4)
+        ...REST_DAY_SCHEDULE.map((slot, index) => ({
+          id: crypto.randomUUID(),
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          title: slot.title,
+          deliverable: slot.deliverable,
+          dayOfWeek: 4,
+          order: index,
+          completedDates: []
+        }))
+      ];
+
+      await db.scheduleSlots.bulkAdd(slotsToSeed);
+    });
+  })().finally(() => {
+    inFlightScheduleSeed = null;
+  });
+
+  return inFlightScheduleSeed;
 }

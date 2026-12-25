@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { LevelUpCelebration } from '../components/LevelUpCelebration';
 import { Link } from 'react-router-dom';
-import { PenTool, CheckSquare, Target, LineChart, Flame, Code, Snowflake, Dumbbell, X, Check, Clock, Plus, CheckCircle2, Edit2, Trash2, Calendar } from 'lucide-react';
+import { PenTool, CheckSquare, Target, LineChart, Flame, Code, Code2, Snowflake, Dumbbell, X, Check, Clock, Plus, CheckCircle2, Edit2, Trash2, Calendar, ArrowUpRight } from 'lucide-react';
 import { TodoList } from '../components/TodoList';
 import { format } from 'date-fns';
 import { useStreak } from '../hooks/useStreak';
@@ -9,9 +9,10 @@ import { calculateFitnessXPForLogs } from '../hooks/useLevelSystem';
 import { useLevelSystem, DEFAULT_DEV_RANKS, DEFAULT_FIT_RANKS } from '../hooks/useLevelSystem';
 import { getSettings, saveSettings } from '../utils/settings';
 import { formatTime12h, isCurrentSlot } from '../utils/scheduleDefaults';
+import { CODING_PLATFORMS } from '../utils/codingPlatforms';
 import clsx from 'clsx';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db';
+import { db, type CodingPlatform } from '../db';
 import { getTodayStr } from '../utils/dateUtils';
 
 import { useSound } from '../hooks/useSound';
@@ -146,10 +147,38 @@ export function Home() {
   const todaysHabitLogs = useLiveQuery(() => db.habitLogs.where('date').equals(todayStr).toArray()) || [];
   const todaysHourLogs = useLiveQuery(() => db.hourLogs.where('date').equals(todayStr).toArray()) || [];
   const hourCategories = useLiveQuery(() => db.hourCategories.toArray()) || [];
+  const todaysCodingLogs = useLiveQuery(() => db.codingLogs.where('date').equals(todayStr).toArray(), [todayStr]) || [];
+  const todayEntry = useLiveQuery(() => db.dayEntries.get(todayStr), [todayStr]);
+  const allGoals = useLiveQuery(() => db.goals.toArray()) || [];
 
   const [quickHours, setQuickHours] = useState('1');
   const [quickCat, setQuickCat] = useState('');
   const [quickLogFeedback, setQuickLogFeedback] = useState<'added' | 'reduced' | null>(null);
+
+  const [quickPlatform, setQuickPlatform] = useState<CodingPlatform>('leetcode');
+  const [quickQuestions, setQuickQuestions] = useState('1');
+  const [quickCodingFeedback, setQuickCodingFeedback] = useState(false);
+
+  const todaysTotalQuestions = todaysCodingLogs.reduce((acc, log) => acc + (log.count || 0), 0);
+  const completedHabitsToday = todaysHabitLogs.filter(l => l.status === 'completed').length;
+  const completedSlotsToday = todayScheduleSlots.filter(s => s.completedDates?.includes(todayStr)).length;
+  const hasTodayHighlight = Boolean(todayEntry?.highlight && todayEntry.highlight.trim().length > 0);
+
+  const handleQuickCodingLog = async (countToAdd?: number) => {
+    const val = countToAdd !== undefined ? countToAdd : parseInt(quickQuestions, 10);
+    if (isNaN(val) || val < 1 || val > 200) return;
+
+    await db.codingLogs.add({
+      id: crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 9),
+      date: todayStr,
+      platform: quickPlatform,
+      count: val,
+      createdAt: new Date().toISOString()
+    });
+    playSuccess();
+    setQuickCodingFeedback(true);
+    setTimeout(() => setQuickCodingFeedback(false), 2000);
+  };
 
   const handleQuickLog = async (hoursToAdd?: number) => {
     const val = hoursToAdd !== undefined ? hoursToAdd : parseFloat(quickHours);
@@ -262,50 +291,56 @@ export function Home() {
   const fitTitle = fitness.title;
 
   return (
-    <div className="flex flex-col gap-16 md:gap-24 animate-fade-in max-w-4xl mx-auto pt-4 relative">
+    <div className="flex flex-col gap-12 md:gap-16 animate-fade-in max-w-4xl mx-auto pt-4 relative">
       
-      <header className="text-center space-y-6 relative">
-        <div className="flex items-center justify-center gap-3 mb-4">
+      <header className="text-center space-y-6 relative pt-2 sm:pt-6">
+        <div className="flex items-center justify-center gap-2.5 flex-wrap">
           <button 
             onClick={() => setShowWinterArcRules(true)}
-            className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border-subtle bg-bg-surface text-text-muted text-xs font-medium tracking-widest uppercase shadow-sm hover:border-accent-blue/50 hover:bg-accent-blue/5 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border-subtle bg-bg-surface/80 text-text-muted text-[11px] font-mono font-medium tracking-[0.18em] uppercase hover:border-accent-blue/50 hover:text-text-main transition-colors cursor-pointer tap-press"
           >
-            <Snowflake size={12} className="text-accent-blue opacity-70" />
+            <Snowflake size={11} className="text-accent-blue" />
             <span>{settings.seasonName}</span>
           </button>
           
           <button 
             onClick={() => setShowTodosModal(true)}
-            className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-border-subtle bg-bg-surface text-text-muted text-xs font-medium tracking-widest uppercase shadow-sm hover:border-accent-green/50 hover:bg-accent-green/5 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-border-subtle bg-bg-surface/80 text-text-muted text-[11px] font-mono font-medium tracking-[0.18em] uppercase hover:border-accent-green/50 hover:text-text-main transition-colors cursor-pointer tap-press"
           >
-            <CheckSquare size={12} className={todaysTodos.length > 0 && completedTodosCount === todaysTodos.length ? "text-accent-green" : "text-text-muted"} />
-            <span>Today's Todos {todaysTodos.length > 0 && `(${completedTodosCount}/${todaysTodos.length})`}</span>
+            <CheckSquare size={11} className={todaysTodos.length > 0 && completedTodosCount === todaysTodos.length ? "text-accent-green" : "text-text-muted"} />
+            <span>Todos {todaysTodos.length > 0 && `· ${completedTodosCount}/${todaysTodos.length}`}</span>
           </button>
         </div>
-        <h1 className="text-4xl md:text-6xl font-serif text-text-main tracking-tight mt-0">
-          <span className="marker-highlight font-medium">{format(new Date(), 'EEEE')}</span>, <br className="md:hidden"/> {format(new Date(), 'MMMM do')}
-        </h1>
-        <p className="text-text-muted uppercase tracking-[0.2em] text-sm font-medium">
-          Daily execution & progress
-        </p>
+
+        <div className="space-y-2.5">
+          <h1 className="text-5xl sm:text-6xl md:text-7xl font-serif font-normal text-text-main tracking-[-0.025em] leading-[1.02]">
+            <span className="marker-highlight italic">{format(new Date(), 'EEEE')}</span>
+            <span className="text-text-muted/50">,</span>{' '}
+            <br className="sm:hidden" />
+            <span>{format(new Date(), 'MMMM do')}</span>
+          </h1>
+          <p className="text-text-muted uppercase tracking-[0.28em] text-[11px] font-mono font-medium">
+            Daily execution &amp; deliberate progress
+          </p>
+        </div>
         
-        <div className="flex flex-col md:flex-row items-center justify-center gap-3 sm:gap-4 mt-8 animate-slide-up">
+        <div className="flex flex-col md:flex-row items-center justify-center gap-3 sm:gap-3.5 pt-3 animate-slide-up">
           <button 
             onClick={() => setShowStreakModal(true)}
             className={clsx(
-              "flex items-center gap-2 px-4 sm:px-5 py-2.5 min-h-[44px] rounded-full border text-sm font-semibold tracking-widest uppercase shadow-sm transition-all duration-300 cursor-pointer hover:border-accent-yellow relative tap-press",
+              "flex items-center gap-2.5 px-5 py-2.5 min-h-[46px] rounded-full border text-xs font-mono font-semibold tracking-[0.16em] uppercase transition-all duration-300 cursor-pointer hover:border-accent-yellow relative tap-press tabular-nums",
               streak > 0 && "animate-streak-pulse",
               freezeUsedToday 
                 ? "border-accent-blue bg-accent-blue/10 text-accent-blue"
                 : streak > 0 
                   ? "border-accent-yellow bg-accent-yellow-bg text-accent-yellow"
-                  : "border-border-strong bg-bg-surface text-text-muted opacity-60 hover:text-text-main"
+                  : "border-border-strong bg-bg-surface text-text-muted hover:text-text-main"
             )}>
             {freezeUsedToday ? (
-              <Snowflake size={20} className="text-accent-blue animate-pulse" />
+              <Snowflake size={17} className="text-accent-blue animate-pulse" />
             ) : (
               <Flame 
-                size={20} 
+                size={17} 
                 className={clsx(
                   "transition-all duration-500",
                   streak > 0 ? "fill-accent-yellow text-accent-yellow animate-fire" : "text-text-muted"
@@ -319,28 +354,28 @@ export function Home() {
             {freezesOwned > 0 && !freezeUsedToday && (
               <div className="flex gap-0.5 ml-1 opacity-80">
                 {Array.from({ length: freezesOwned }).map((_, i) => (
-                  <Snowflake key={i} size={12} className="text-accent-blue fill-accent-blue/20" />
+                  <Snowflake key={i} size={11} className="text-accent-blue fill-accent-blue/20" />
                 ))}
               </div>
             )}
           </button>
 
-          <div className="flex flex-wrap sm:flex-nowrap gap-2 sm:gap-4 w-full sm:w-auto">
-            <button onClick={() => setLevelModal('dev')} className="flex-1 sm:flex-none min-h-[44px] flex items-center gap-3 px-4 sm:px-5 py-2.5 rounded-full border border-border-strong bg-bg-surface shadow-sm hover:border-accent-blue transition-colors cursor-pointer text-left tap-press">
-              <Code size={18} className="text-accent-blue shrink-0" />
+          <div className="flex flex-wrap sm:flex-nowrap gap-2.5 sm:gap-3 w-full sm:w-auto">
+            <button onClick={() => setLevelModal('dev')} className="editorial-card flex-1 sm:flex-none min-h-[46px] flex items-center gap-3 px-4 sm:px-5 py-2 rounded-full hover:border-accent-blue/70 cursor-pointer text-left tap-press">
+              <Code size={16} className="text-accent-blue shrink-0" />
               <div className="flex flex-col">
-                <span className="text-[10px] uppercase font-bold text-text-muted leading-none">Dev Lvl {dev.level}</span>
-                <div className="w-16 sm:w-20 h-1.5 bg-border-strong rounded-full mt-1 overflow-hidden shimmer-sweep">
+                <span className="text-[10px] font-mono uppercase font-semibold tracking-wider text-text-muted leading-none tabular-nums">Dev Lvl {dev.level}</span>
+                <div className="w-16 sm:w-20 h-1 bg-border-strong rounded-full mt-1.5 overflow-hidden shimmer-sweep">
                   <div className="h-full bg-accent-blue transition-all duration-1000" style={{ width: `${dev.progress}%` }} />
                 </div>
               </div>
             </button>
 
-            <button onClick={() => setLevelModal('fit')} className="flex-1 sm:flex-none min-h-[44px] flex items-center gap-3 px-4 sm:px-5 py-2.5 rounded-full border border-border-strong bg-bg-surface shadow-sm hover:border-accent-green transition-colors cursor-pointer text-left tap-press">
-              <Dumbbell size={18} className="text-accent-green shrink-0" />
+            <button onClick={() => setLevelModal('fit')} className="editorial-card flex-1 sm:flex-none min-h-[46px] flex items-center gap-3 px-4 sm:px-5 py-2 rounded-full hover:border-accent-green/70 cursor-pointer text-left tap-press">
+              <Dumbbell size={16} className="text-accent-green shrink-0" />
               <div className="flex flex-col">
-                <span className="text-[10px] uppercase font-bold text-text-muted leading-none">Fit Lvl {fitness.level}</span>
-                <div className="w-16 sm:w-20 h-1.5 bg-border-strong rounded-full mt-1 overflow-hidden shimmer-sweep">
+                <span className="text-[10px] font-mono uppercase font-semibold tracking-wider text-text-muted leading-none tabular-nums">Fit Lvl {fitness.level}</span>
+                <div className="w-16 sm:w-20 h-1 bg-border-strong rounded-full mt-1.5 overflow-hidden shimmer-sweep">
                   <div className="h-full bg-accent-green transition-all duration-1000" style={{ width: `${fitness.progress}%` }} />
                 </div>
               </div>
@@ -351,10 +386,10 @@ export function Home() {
 
       {/* Clean Empty State Banner (No Presets) */}
       {activeHabits.length === 0 && (
-        <div className="my-8 p-5 sm:p-6 bg-bg-surface border border-border-subtle rounded-3xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm animate-fade-in">
+        <div className="editorial-card p-5 sm:p-6 rounded-3xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-fade-in">
           <div>
-            <h3 className="text-base sm:text-lg font-serif font-semibold text-text-main">No Habits Configured</h3>
-            <p className="text-xs sm:text-sm text-text-muted mt-0.5">Your habit dashboard is completely empty. Add your own custom routines to begin tracking.</p>
+            <h3 className="text-lg font-serif text-text-main">No Habits Configured</h3>
+            <p className="text-xs sm:text-sm text-text-muted mt-0.5">Your habit dashboard is currently empty. Add your own custom routines to begin tracking.</p>
           </div>
           <Link
             to="/habits/productivity"
@@ -366,141 +401,223 @@ export function Home() {
         </div>
       )}
 
-      {/* 2-Click Quick Work Logger Widget */}
-      <div className="my-8 p-4 sm:p-5 bg-bg-surface border border-border-subtle rounded-3xl shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 animate-fade-in">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-accent-blue/15 text-accent-blue flex items-center justify-center shrink-0">
-            <Clock size={20} />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-widest text-text-muted">Quick Work Log</span>
-              {quickLogFeedback && (
-                <span className={clsx(
-                  "text-[11px] font-medium flex items-center gap-1 animate-fade-in",
-                  quickLogFeedback === 'reduced' ? "text-accent-yellow" : "text-accent-green"
-                )}>
-                  <CheckCircle2 size={12} /> {quickLogFeedback === 'reduced' ? 'Reduced!' : 'Logged!'}
-                </span>
-              )}
+      {/* Unified Quick-Log Command Dock (Hours + Coding Questions) */}
+      <section className="editorial-card rounded-3xl overflow-hidden divide-y divide-border-subtle/80 animate-fade-in">
+        {/* Row 1: Quick Work Hours */}
+        <div className="p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-accent-blue-bg text-accent-blue flex items-center justify-center shrink-0">
+              <Clock size={18} />
             </div>
-            <p className="text-sm font-medium text-text-main mt-0.5">
-              Today: <span className="font-mono font-semibold text-accent-blue">{todaysTotalHours}h</span>
-              <span className="text-text-muted font-normal text-xs ml-1">/ {settings.streakTargetHours}h target</span>
-            </p>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.2em] text-text-muted">Quick Work Log</span>
+                {quickLogFeedback && (
+                  <span className={clsx(
+                    "text-[11px] font-medium flex items-center gap-1 animate-fade-in",
+                    quickLogFeedback === 'reduced' ? "text-accent-yellow" : "text-accent-green"
+                  )}>
+                    <CheckCircle2 size={12} /> {quickLogFeedback === 'reduced' ? 'Reduced!' : 'Logged!'}
+                  </span>
+                )}
+              </div>
+              <p className="text-sm font-medium text-text-main mt-0.5 tabular-nums">
+                Today: <span className="font-mono font-semibold text-accent-blue">{todaysTotalHours}h</span>
+                <span className="text-text-muted font-normal text-xs ml-1">/ {settings.streakTargetHours}h target</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {hourCategories.filter(c => !c.archived).length > 0 && (
+              <select
+                value={quickCat}
+                onChange={e => setQuickCat(e.target.value)}
+                id="quick-log-category"
+                aria-label="Select study category for quick log"
+                className="bg-bg-base border border-border-strong rounded-xl px-3 py-2 min-h-[42px] text-base sm:text-xs text-text-main outline-none focus:border-text-muted cursor-pointer"
+              >
+                {hourCategories.filter(c => !c.archived).map(cat => (
+                  <option key={cat.id} value={cat.name}>{cat.name}</option>
+                ))}
+              </select>
+            )}
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => handleQuickLog(-1)}
+                aria-label="Reduce 1.0 hour"
+                className="min-h-[42px] px-2.5 sm:px-3 py-2 bg-bg-base border border-border-subtle hover:border-accent-red/50 hover:text-accent-red rounded-xl text-xs font-mono font-semibold text-text-muted transition-colors cursor-pointer tap-press"
+              >
+                -1h
+              </button>
+              <button
+                type="button"
+                onClick={() => handleQuickLog(-0.5)}
+                aria-label="Reduce 0.5 hours"
+                className="min-h-[42px] px-2.5 sm:px-3 py-2 bg-bg-base border border-border-subtle hover:border-accent-red/50 hover:text-accent-red rounded-xl text-xs font-mono font-semibold text-text-muted transition-colors cursor-pointer tap-press"
+              >
+                -0.5h
+              </button>
+              <button
+                type="button"
+                onClick={() => handleQuickLog(0.5)}
+                aria-label="Quick log 0.5 hours"
+                className="min-h-[42px] px-2.5 sm:px-3 py-2 bg-bg-base border border-border-subtle hover:border-text-muted rounded-xl text-xs font-mono font-semibold text-text-main transition-colors cursor-pointer tap-press"
+              >
+                +0.5h
+              </button>
+              <button
+                type="button"
+                onClick={() => handleQuickLog(1)}
+                aria-label="Quick log 1.0 hour"
+                className="min-h-[42px] px-2.5 sm:px-3 py-2 bg-bg-base border border-border-subtle hover:border-text-muted rounded-xl text-xs font-mono font-semibold text-text-main transition-colors cursor-pointer tap-press"
+              >
+                +1h
+              </button>
+              <button
+                type="button"
+                onClick={() => handleQuickLog(2)}
+                aria-label="Quick log 2.0 hours"
+                className="min-h-[42px] px-2.5 sm:px-3 py-2 bg-bg-base border border-border-subtle hover:border-text-muted rounded-xl text-xs font-mono font-semibold text-text-main transition-colors cursor-pointer tap-press"
+              >
+                +2h
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5 pl-1 border-l border-border-subtle">
+              <input
+                type="number"
+                step="0.5"
+                min="-24"
+                max="24"
+                value={quickHours}
+                onChange={e => setQuickHours(e.target.value)}
+                placeholder="Hrs"
+                id="quick-log-hours"
+                aria-label="Custom hours for quick log"
+                className="w-16 min-h-[42px] bg-bg-base border border-border-strong rounded-xl px-2 py-2 text-base sm:text-xs text-text-main font-mono tabular-nums text-center outline-none focus:border-text-muted"
+              />
+              <button
+                type="button"
+                onClick={() => handleQuickLog()}
+                aria-label="Log custom hours"
+                className="min-h-[42px] px-4 py-2 bg-text-main text-bg-base rounded-xl text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer shrink-0 tap-press"
+              >
+                Log
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {hourCategories.filter(c => !c.archived).length > 0 && (
+        {/* Row 2: Quick Coding Questions Log */}
+        <div className="p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-bg-base/25">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-accent-yellow-bg text-accent-yellow flex items-center justify-center shrink-0">
+              <Code2 size={18} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.2em] text-text-muted">Coding Questions</span>
+                {quickCodingFeedback && (
+                  <span className="text-[11px] font-medium text-accent-green flex items-center gap-1 animate-fade-in">
+                    <CheckCircle2 size={12} /> Logged!
+                  </span>
+                )}
+              </div>
+              <p className="text-sm font-medium text-text-main mt-0.5 tabular-nums flex items-center gap-2">
+                <span>
+                  Today: <span className="font-mono font-semibold text-accent-yellow">{todaysTotalQuestions}</span>
+                  <span className="text-text-muted font-normal text-xs ml-1">solved</span>
+                </span>
+                <Link to="/habits/study#coding-questions" className="text-[11px] font-mono text-text-muted hover:text-text-main transition-colors">
+                  Full log →
+                </Link>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <select
-              value={quickCat}
-              onChange={e => setQuickCat(e.target.value)}
-              id="quick-log-category"
-              aria-label="Select study category for quick log"
-              className="bg-bg-base border border-border-strong rounded-xl px-3 py-2 min-h-[44px] text-base sm:text-xs text-text-main outline-none focus:border-text-muted cursor-pointer"
+              value={quickPlatform}
+              onChange={e => setQuickPlatform(e.target.value as CodingPlatform)}
+              id="quick-coding-platform"
+              aria-label="Select coding platform"
+              className="bg-bg-base border border-border-strong rounded-xl px-3 py-2 min-h-[42px] text-base sm:text-xs text-text-main outline-none focus:border-text-muted cursor-pointer"
             >
-              {hourCategories.filter(c => !c.archived).map(cat => (
-                <option key={cat.id} value={cat.name}>{cat.name}</option>
+              {CODING_PLATFORMS.map(p => (
+                <option key={p.id} value={p.id}>{p.label}</option>
               ))}
             </select>
-          )}
 
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <button
-              type="button"
-              onClick={() => handleQuickLog(-1)}
-              aria-label="Reduce 1.0 hour"
-              className="min-h-[44px] px-2.5 sm:px-3 py-2 bg-bg-base border border-border-subtle hover:border-accent-red/50 hover:text-accent-red rounded-xl text-xs font-mono font-semibold text-text-muted transition-colors cursor-pointer tap-press"
-            >
-              -1.0h
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickLog(-0.5)}
-              aria-label="Reduce 0.5 hours"
-              className="min-h-[44px] px-2.5 sm:px-3 py-2 bg-bg-base border border-border-subtle hover:border-accent-red/50 hover:text-accent-red rounded-xl text-xs font-mono font-semibold text-text-muted transition-colors cursor-pointer tap-press"
-            >
-              -0.5h
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickLog(0.5)}
-              aria-label="Quick log 0.5 hours"
-              className="min-h-[44px] px-2.5 sm:px-3 py-2 bg-bg-base border border-border-subtle hover:border-text-muted rounded-xl text-xs font-mono font-semibold text-text-main transition-colors cursor-pointer tap-press"
-            >
-              +0.5h
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickLog(1)}
-              aria-label="Quick log 1.0 hour"
-              className="min-h-[44px] px-2.5 sm:px-3 py-2 bg-bg-base border border-border-subtle hover:border-text-muted rounded-xl text-xs font-mono font-semibold text-text-main transition-colors cursor-pointer tap-press"
-            >
-              +1.0h
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickLog(2)}
-              aria-label="Quick log 2.0 hours"
-              className="min-h-[44px] px-2.5 sm:px-3 py-2 bg-bg-base border border-border-subtle hover:border-text-muted rounded-xl text-xs font-mono font-semibold text-text-main transition-colors cursor-pointer tap-press"
-            >
-              +2.0h
-            </button>
-          </div>
+            <div className="flex items-center gap-1.5">
+              {[1, 2, 3].map(n => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => handleQuickCodingLog(n)}
+                  aria-label={`Quick log ${n} coding questions`}
+                  className="min-h-[42px] px-3 py-2 bg-bg-base border border-border-subtle hover:border-accent-yellow/60 hover:text-accent-yellow rounded-xl text-xs font-mono font-semibold text-text-main transition-colors cursor-pointer tap-press"
+                >
+                  +{n}Q
+                </button>
+              ))}
+            </div>
 
-          <div className="flex items-center gap-1.5 pl-1 border-l border-border-subtle">
-            <input
-              type="number"
-              step="0.5"
-              min="-24"
-              max="24"
-              value={quickHours}
-              onChange={e => setQuickHours(e.target.value)}
-              placeholder="Hrs"
-              id="quick-log-hours"
-              aria-label="Custom hours for quick log"
-              className="w-16 min-h-[44px] bg-bg-base border border-border-strong rounded-xl px-2 py-2 text-base sm:text-xs text-text-main font-mono text-center outline-none focus:border-text-muted"
-            />
-            <button
-              type="button"
-              onClick={() => handleQuickLog()}
-              aria-label="Log custom hours"
-              className="min-h-[44px] px-4 py-2 bg-text-main text-bg-base rounded-xl text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer shrink-0 tap-press"
-            >
-              Log
-            </button>
+            <div className="flex items-center gap-1.5 pl-1 border-l border-border-subtle">
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={quickQuestions}
+                onChange={e => setQuickQuestions(e.target.value)}
+                placeholder="Q"
+                id="quick-coding-count"
+                aria-label="Custom coding questions count"
+                className="w-16 min-h-[42px] bg-bg-base border border-border-strong rounded-xl px-2 py-2 text-base sm:text-xs text-text-main font-mono tabular-nums text-center outline-none focus:border-text-muted"
+              />
+              <button
+                type="button"
+                onClick={() => handleQuickCodingLog()}
+                aria-label="Log custom coding questions"
+                className="min-h-[42px] px-4 py-2 bg-text-main text-bg-base rounded-xl text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer shrink-0 tap-press"
+              >
+                Log
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Live Active Schedule Focus Block Banner */}
       <div className="w-full">
         <Link 
           to="/highlight/planner"
-          className="group block p-4 sm:p-5 rounded-3xl bg-bg-surface border border-border-subtle hover:border-accent-blue/50 transition-all hover-lift tap-press shadow-sm"
+          className="group block p-4 sm:p-5 rounded-3xl editorial-card hover-lift tap-press"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-accent-blue-bg text-accent-blue flex items-center justify-center shrink-0">
-                <Calendar size={20} />
+            <div className="flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-accent-blue-bg text-accent-blue flex items-center justify-center shrink-0">
+                <Calendar size={19} />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
-                    Daily Schedule & Focus Block
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-text-muted">
+                    Schedule &amp; Focus Block
                   </span>
                   {activeSlot ? (
-                    <span className="px-2 py-0.5 rounded-full bg-accent-blue/20 text-accent-blue font-mono text-[9px] font-bold uppercase tracking-wider animate-pulse">
+                    <span className="px-2 py-0.5 rounded-full bg-accent-blue-bg text-accent-blue font-mono text-[9px] font-bold uppercase tracking-wider inline-flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-accent-blue animate-pulse" />
                       Active Now
                     </span>
                   ) : (
-                    <span className="text-[10px] text-text-muted">
-                      {todayScheduleSlots.length} slots today
+                    <span className="text-[10px] font-mono text-text-muted tabular-nums">
+                      {completedSlotsToday}/{todayScheduleSlots.length} done today
                     </span>
                   )}
                 </div>
-                <h3 className="text-base sm:text-lg font-serif font-medium text-text-main group-hover:text-accent-blue transition-colors mt-0.5">
+                <h3 className="text-lg sm:text-xl font-serif text-text-main group-hover:text-accent-blue transition-colors mt-0.5">
                   {activeSlot 
                     ? activeSlot.title 
                     : nextSlot 
@@ -510,79 +627,124 @@ export function Home() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3 sm:self-center pl-13 sm:pl-0">
+            <div className="flex items-center gap-3 sm:self-center">
               {(activeSlot || nextSlot) && (
-                <span className="font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-bg-base border border-border-strong text-text-main">
+                <span className="font-mono tabular-nums text-xs font-medium px-3 py-1 rounded-lg bg-bg-base border border-border-subtle text-text-main">
                   {formatTime12h(activeSlot ? activeSlot.startTime : nextSlot!.startTime)} – {formatTime12h(activeSlot ? activeSlot.endTime : nextSlot!.endTime)}
                 </span>
               )}
-              <span className="text-xs font-medium text-accent-blue group-hover:translate-x-1 transition-transform inline-flex items-center gap-1">
-                Open Planner →
+              <span className="text-xs font-medium text-accent-blue inline-flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                Planner →
               </span>
             </div>
           </div>
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-8">
+      {/* Editorial 4-Hub Navigation Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
         
-        <Link to="/highlight" className="group hover-lift tap-press p-6 sm:p-10 rounded-3xl bg-bg-surface border border-border-subtle flex flex-col items-center text-center gap-5 sm:gap-6">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-accent-red-bg text-accent-red flex items-center justify-center group-hover:scale-110 transition-transform duration-500 ease-out">
-            <PenTool size={28} className="sm:hidden" strokeWidth={1.5} />
-            <PenTool size={32} className="hidden sm:block" strokeWidth={1.5} />
+        <Link to="/highlight" className="group editorial-card hover-lift tap-press p-7 sm:p-9 rounded-3xl flex flex-col justify-between gap-8">
+          <div className="flex items-start justify-between">
+            <div className="w-14 h-14 rounded-2xl bg-accent-red-bg text-accent-red flex items-center justify-center group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]">
+              <PenTool size={24} strokeWidth={1.6} />
+            </div>
+            <div className="flex items-center gap-2 text-text-muted">
+              <span className="font-mono text-[11px] tracking-wider opacity-50">01</span>
+              <ArrowUpRight size={16} className="opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+            </div>
           </div>
-          <div>
-            <h2 className="text-xl sm:text-2xl font-serif font-medium text-text-main mb-2 sm:mb-3">Highlights & Schedule</h2>
-            <p className="text-text-muted text-xs sm:text-sm leading-relaxed max-w-[250px] mx-auto">
-              Daily highlight journal and structured 7-day focus block routine.
-            </p>
-          </div>
-        </Link>
-
-        <Link to="/habits" className="group hover-lift tap-press p-6 sm:p-10 rounded-3xl bg-bg-surface border border-border-subtle flex flex-col items-center text-center gap-5 sm:gap-6">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-accent-green-bg text-accent-green flex items-center justify-center group-hover:scale-110 transition-transform duration-500 ease-out">
-            <CheckSquare size={28} className="sm:hidden" strokeWidth={1.5} />
-            <CheckSquare size={32} className="hidden sm:block" strokeWidth={1.5} />
-          </div>
-          <div>
-            <h2 className="text-xl sm:text-2xl font-serif font-medium text-text-main mb-2 sm:mb-3">Habits</h2>
-            <p className="text-xs sm:text-sm text-text-muted leading-relaxed max-w-[250px] mx-auto">
-              Daily consistency matrix, exercise counts, and monthly heatmaps.
-            </p>
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-2xl sm:text-[1.85rem] font-serif text-text-main leading-tight mb-2">Highlights &amp; Schedule</h2>
+              <p className="text-text-muted text-xs sm:text-sm leading-relaxed">
+                Daily highlight journal and structured 7-day focus block routine.
+              </p>
+            </div>
+            <div className="pt-3 border-t border-border-subtle/60 flex items-center justify-between text-[11px] font-mono text-text-muted">
+              <span>{hasTodayHighlight ? '✓ Win logged today' : 'Pending reflection'}</span>
+              <span className="opacity-60 tabular-nums">{completedSlotsToday}/{todayScheduleSlots.length} blocks</span>
+            </div>
           </div>
         </Link>
 
-        <Link to="/goals" className="group hover-lift tap-press p-6 sm:p-10 rounded-3xl bg-bg-surface border border-border-subtle flex flex-col items-center text-center gap-5 sm:gap-6">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-accent-yellow-bg text-accent-yellow flex items-center justify-center group-hover:scale-110 transition-transform duration-500 ease-out">
-            <Target size={28} className="sm:hidden" strokeWidth={1.5} />
-            <Target size={32} className="hidden sm:block" strokeWidth={1.5} />
+        <Link to="/habits" className="group editorial-card hover-lift tap-press p-7 sm:p-9 rounded-3xl flex flex-col justify-between gap-8">
+          <div className="flex items-start justify-between">
+            <div className="w-14 h-14 rounded-2xl bg-accent-green-bg text-accent-green flex items-center justify-center group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]">
+              <CheckSquare size={24} strokeWidth={1.6} />
+            </div>
+            <div className="flex items-center gap-2 text-text-muted">
+              <span className="font-mono text-[11px] tracking-wider opacity-50">02</span>
+              <ArrowUpRight size={16} className="opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+            </div>
           </div>
-          <div>
-            <h2 className="text-xl sm:text-2xl font-serif font-medium text-text-main mb-2 sm:mb-3">Goals</h2>
-            <p className="text-xs sm:text-sm text-text-muted leading-relaxed max-w-[250px] mx-auto">
-              Target milestones, body metrics, and season objectives.
-            </p>
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-2xl sm:text-[1.85rem] font-serif text-text-main leading-tight mb-2">Habits &amp; Study</h2>
+              <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+                Consistency matrix, 10-drill workout sets, deep work hours, and coding questions.
+              </p>
+            </div>
+            <div className="pt-3 border-t border-border-subtle/60 flex items-center justify-between text-[11px] font-mono text-text-muted tabular-nums">
+              <span>{completedHabitsToday}/{activeHabits.length} habits today</span>
+              <span className="text-accent-yellow">{todaysTotalQuestions} Q solved</span>
+            </div>
           </div>
         </Link>
 
-        <Link to="/logs" className="group hover-lift tap-press p-6 sm:p-10 rounded-3xl bg-bg-surface border border-border-subtle flex flex-col items-center text-center gap-5 sm:gap-6">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-accent-blue-bg text-accent-blue flex items-center justify-center group-hover:scale-110 transition-transform duration-500 ease-out">
-            <LineChart size={28} className="sm:hidden" strokeWidth={1.5} />
-            <LineChart size={32} className="hidden sm:block" strokeWidth={1.5} />
+        <Link to="/goals" className="group editorial-card hover-lift tap-press p-7 sm:p-9 rounded-3xl flex flex-col justify-between gap-8">
+          <div className="flex items-start justify-between">
+            <div className="w-14 h-14 rounded-2xl bg-accent-yellow-bg text-accent-yellow flex items-center justify-center group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]">
+              <Target size={24} strokeWidth={1.6} />
+            </div>
+            <div className="flex items-center gap-2 text-text-muted">
+              <span className="font-mono text-[11px] tracking-wider opacity-50">03</span>
+              <ArrowUpRight size={16} className="opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+            </div>
           </div>
-          <div>
-            <h2 className="text-xl sm:text-2xl font-serif font-medium text-text-main mb-2 sm:mb-3">Logs</h2>
-            <p className="text-text-muted text-xs sm:text-sm leading-relaxed max-w-[250px] mx-auto">
-              Historical review, monthly calendars, and weekly digests.
-            </p>
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-2xl sm:text-[1.85rem] font-serif text-text-main leading-tight mb-2">Goals</h2>
+              <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+                Target milestones, body metrics, and season objectives.
+              </p>
+            </div>
+            <div className="pt-3 border-t border-border-subtle/60 flex items-center justify-between text-[11px] font-mono text-text-muted tabular-nums">
+              <span>{allGoals.length} tracked {allGoals.length === 1 ? 'goal' : 'goals'}</span>
+              <span className="opacity-60">{settings.seasonName}</span>
+            </div>
+          </div>
+        </Link>
+
+        <Link to="/logs" className="group editorial-card hover-lift tap-press p-7 sm:p-9 rounded-3xl flex flex-col justify-between gap-8">
+          <div className="flex items-start justify-between">
+            <div className="w-14 h-14 rounded-2xl bg-accent-blue-bg text-accent-blue flex items-center justify-center group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]">
+              <LineChart size={24} strokeWidth={1.6} />
+            </div>
+            <div className="flex items-center gap-2 text-text-muted">
+              <span className="font-mono text-[11px] tracking-wider opacity-50">04</span>
+              <ArrowUpRight size={16} className="opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+            </div>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-2xl sm:text-[1.85rem] font-serif text-text-main leading-tight mb-2">Logs</h2>
+              <p className="text-text-muted text-xs sm:text-sm leading-relaxed">
+                Historical review, monthly calendars, coding archive, and weekly digests.
+              </p>
+            </div>
+            <div className="pt-3 border-t border-border-subtle/60 flex items-center justify-between text-[11px] font-mono text-text-muted tabular-nums">
+              <span>{totalHours.toFixed(1)}h total logged</span>
+              <span className="opacity-60">Archive</span>
+            </div>
           </div>
         </Link>
 
       </div>
 
-      <div className="text-center pt-12 pb-4">
-        <p className="text-[11px] text-text-muted uppercase tracking-[0.2em] font-medium opacity-50">
-          Tip: Press 1-6 to navigate, Esc to return home
+      <div className="text-center pt-8 pb-4">
+        <p className="text-[11px] font-mono text-text-muted uppercase tracking-[0.22em] opacity-55">
+          Press 1–6 to navigate · Esc to return home
         </p>
       </div>
 

@@ -124,6 +124,18 @@ export interface ScheduleSlot {
   completedDates?: string[]; // Array of YYYY-MM-DD dates marked done
 }
 
+export type CodingPlatform = 'leetcode' | 'codechef' | 'a2oj_striver' | 'others';
+
+export interface CodingLog {
+  id: string; // UUID
+  date: string; // YYYY-MM-DD
+  platform: CodingPlatform;
+  count: number; // Number of questions solved (>= 1)
+  customPlatform?: string; // Optional platform label when platform === 'others'
+  notes?: string; // Optional problem names / topics
+  createdAt: string; // ISO string
+}
+
 export class DailyTrackerDB extends Dexie {
   dayEntries!: Table<DayEntry, string>;
   tasks!: Table<Task, string>;
@@ -136,6 +148,7 @@ export class DailyTrackerDB extends Dexie {
   exercises!: Table<Exercise, string>;
   exerciseLogs!: Table<ExerciseLog, string>;
   scheduleSlots!: Table<ScheduleSlot, string>;
+  codingLogs!: Table<CodingLog, string>;
 
   constructor() {
     super('DailyTrackerDB');
@@ -311,6 +324,22 @@ export class DailyTrackerDB extends Dexie {
       exercises: 'id, name, archived',
       exerciseLogs: 'id, date, exerciseId',
       scheduleSlots: 'id, startTime, dayOfWeek, date'
+    });
+
+    // Version 10 schema definition (Coding Questions Log)
+    this.version(10).stores({
+      dayEntries: 'date',
+      tasks: 'id, date, completed',
+      habits: 'id, archived',
+      habitLogs: 'id, date, habitId, status',
+      hourLogs: 'id, date, activity',
+      hourCategories: 'id, name',
+      goals: 'id, category',
+      goalMeasurements: 'id, goalId, date',
+      exercises: 'id, name, archived',
+      exerciseLogs: 'id, date, exerciseId',
+      scheduleSlots: 'id, startTime, dayOfWeek, date',
+      codingLogs: 'id, date, platform'
     });
   }
 }

@@ -24,6 +24,7 @@ const SYNC_COLLECTIONS = [
   'goalMeasurements',
   'exercises',
   'exerciseLogs',
+  'codingLogs',
   'dayEntries',
   'tasks'
 ] as const;

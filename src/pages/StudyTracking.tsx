@@ -3,13 +3,14 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type HourCategory } from '../db';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, subMonths, parseISO, isBefore, isSameMonth, isAfter } from 'date-fns';
 import { getTodayStr, getMinDateStr } from '../utils/dateUtils';
-import { ChevronLeft, ChevronRight, ArrowLeft, Edit2, Archive, ArchiveRestore, X, Trash2, Plus, Clock, BookOpen, Activity, Layers } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowLeft, Edit2, Archive, ArchiveRestore, X, Trash2, Plus, Clock, BookOpen, Activity, Layers, Code2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import clsx from 'clsx';
 import { useSound } from '../hooks/useSound';
 import { auth } from '../firebase';
 import { deleteHourCategoryFromCloud, deleteDocumentFromCloud } from '../services/cloudSync';
+import { CodingQuestionsTracker } from '../components/CodingQuestionsTracker';
 
 const EMPTY_ARRAY: any[] = [];
 
@@ -110,6 +111,15 @@ export function StudyTracking() {
   , [monthStartStr, monthEndStr]) ?? EMPTY_ARRAY;
 
   const hourCategories = useLiveQuery(() => db.hourCategories.toArray()) ?? EMPTY_ARRAY;
+
+  const codingLogs = useLiveQuery(() =>
+    db.codingLogs.where('date').between(monthStartStr, monthEndStr, true, true).toArray()
+  , [monthStartStr, monthEndStr]) ?? EMPTY_ARRAY;
+
+  const totalMonthQuestions = useMemo(
+    () => codingLogs.reduce((acc, curr) => acc + (curr.count || 0), 0),
+    [codingLogs]
+  );
 
   const nextMonth = () => setCurrentDate(addMonths(currentDate, 1));
   const prevMonth = () => {
@@ -447,40 +457,50 @@ export function StudyTracking() {
       </header>
 
       {/* KPI Stats Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <div className="bg-bg-surface border border-border-subtle rounded-2xl p-4 sm:p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-accent-blue/15 text-accent-blue flex items-center justify-center shrink-0">
-            <Clock size={24} />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="editorial-card rounded-2xl p-4 sm:p-5 flex items-center gap-4">
+          <div className="w-11 h-11 rounded-xl bg-accent-blue-bg text-accent-blue flex items-center justify-center shrink-0">
+            <Clock size={20} />
           </div>
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-text-muted">Total Hours</div>
-            <div className="text-2xl font-bold font-sans text-text-main mt-0.5">{totalMonthHours.toFixed(1)} <span className="text-sm font-normal text-text-muted">hrs</span></div>
+            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.18em] text-text-muted">Total Hours</div>
+            <div className="text-2xl font-mono font-semibold tabular-nums text-text-main mt-0.5">{totalMonthHours.toFixed(1)} <span className="text-xs font-normal text-text-muted">hrs</span></div>
           </div>
         </div>
 
-        <div className="bg-bg-surface border border-border-subtle rounded-2xl p-4 sm:p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-accent-purple/15 text-accent-purple flex items-center justify-center shrink-0">
-            <BookOpen size={24} />
+        <a href="#coding-questions" className="editorial-card hover-lift rounded-2xl p-4 sm:p-5 flex items-center gap-4 group">
+          <div className="w-11 h-11 rounded-xl bg-accent-yellow-bg text-accent-yellow flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            <Code2 size={20} />
           </div>
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-text-muted">Top Focus Area</div>
-            <div className="text-lg font-semibold text-text-main mt-0.5 truncate max-w-[200px]">{topCategory}</div>
+            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.18em] text-text-muted">Coding Qs</div>
+            <div className="text-2xl font-mono font-semibold tabular-nums text-text-main mt-0.5">{totalMonthQuestions} <span className="text-xs font-normal text-text-muted">solved</span></div>
+          </div>
+        </a>
+
+        <div className="editorial-card rounded-2xl p-4 sm:p-5 flex items-center gap-4">
+          <div className="w-11 h-11 rounded-xl bg-accent-red-bg text-accent-red flex items-center justify-center shrink-0">
+            <BookOpen size={20} />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.18em] text-text-muted">Top Focus</div>
+            <div className="text-base font-semibold text-text-main mt-1 truncate">{topCategory}</div>
           </div>
         </div>
 
-        <div className="bg-bg-surface border border-border-subtle rounded-2xl p-4 sm:p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-accent-green/15 text-accent-green flex items-center justify-center shrink-0">
-            <Plus size={24} />
+        <div className="editorial-card rounded-2xl p-4 sm:p-5 flex items-center gap-4">
+          <div className="w-11 h-11 rounded-xl bg-accent-green-bg text-accent-green flex items-center justify-center shrink-0">
+            <Plus size={20} />
           </div>
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-text-muted">Active Categories</div>
-            <div className="text-2xl font-bold font-sans text-text-main mt-0.5">{activeCategories.length}</div>
+            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.18em] text-text-muted">Categories</div>
+            <div className="text-2xl font-mono font-semibold tabular-nums text-text-main mt-0.5">{activeCategories.length}</div>
           </div>
         </div>
       </div>
 
       {/* Chart & Tracking Studio Container */}
-      <section className="bg-bg-surface border border-border-strong rounded-2xl sm:rounded-[2rem] shadow-sm overflow-hidden p-4 sm:p-10 flex flex-col gap-8 sm:gap-10">
+      <section className="editorial-card rounded-2xl sm:rounded-[2rem] overflow-hidden p-4 sm:p-10 flex flex-col gap-8 sm:gap-10">
         
         {/* Hours Line Chart */}
         <div>
@@ -969,6 +989,9 @@ export function StudyTracking() {
         )}
 
       </section>
+
+      {/* Coding Questions Tracker (LeetCode / CodeChef / A2OJ Striver / Others) */}
+      <CodingQuestionsTracker currentDate={currentDate} codingLogs={codingLogs} />
     </div>
   );
 }

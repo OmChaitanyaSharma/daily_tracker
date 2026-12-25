@@ -9,6 +9,7 @@ import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { WeeklyDigest } from '../components/WeeklyDigest';
 import { getEffectiveTrackingStartDate } from '../utils/dateUtils';
 import { getSettings } from '../utils/settings';
+import { getCodingPlatformMeta } from '../utils/codingPlatforms';
 
 type Period = 'Monthly' | 'Quarterly' | 'Half-Yearly' | 'Yearly';
 
@@ -37,6 +38,7 @@ export function Logs() {
   const allExerciseLogs = useLiveQuery(() => db.exerciseLogs.toArray()) ?? EMPTY_ARRAY;
   const allGoals = useLiveQuery(() => db.goals.toArray()) ?? EMPTY_ARRAY;
   const allGoalMeasurements = useLiveQuery(() => db.goalMeasurements.toArray()) ?? EMPTY_ARRAY;
+  const allCodingLogs = useLiveQuery(() => db.codingLogs.toArray()) ?? EMPTY_ARRAY;
 
   const completedGoalsCount = useMemo(() => {
     let count = 0;
@@ -109,6 +111,7 @@ export function Logs() {
   const selectedHabitLogs = selectedDate ? allHabitLogs.filter(l => l.date === selectedDate) : [];
   const selectedHourLogs = selectedDate ? allHourLogs.filter(l => l.date === selectedDate) : [];
   const selectedExerciseLogs = selectedDate ? allExerciseLogs.filter(l => l.date === selectedDate) : [];
+  const selectedCodingLogs = selectedDate ? allCodingLogs.filter(l => l.date === selectedDate) : [];
 
   const exportData = async () => {
     try {
@@ -126,7 +129,8 @@ export function Logs() {
         goals: await db.goals.toArray(),
         goalMeasurements: await db.goalMeasurements.toArray(),
         exercises: await db.exercises.toArray(),
-        exerciseLogs: await db.exerciseLogs.toArray()
+        exerciseLogs: await db.exerciseLogs.toArray(),
+        codingLogs: await db.codingLogs.toArray()
       };
 
       const jsonStr = JSON.stringify(backupData, null, 2);
@@ -461,6 +465,39 @@ export function Logs() {
                           );
                         })}
                       </div>
+                    </div>
+                  )}
+
+                  {/* Coding Questions */}
+                  {selectedCodingLogs.length > 0 && (
+                    <div className="pt-4 border-t border-border-subtle">
+                      <h3 className="text-xs font-mono font-semibold tracking-widest uppercase text-text-muted mb-3">
+                        Coding Questions ({selectedCodingLogs.reduce((s, l) => s + (l.count || 0), 0)})
+                      </h3>
+                      <ul className="space-y-2">
+                        {selectedCodingLogs.map(log => {
+                          const meta = getCodingPlatformMeta(log.platform);
+                          const label = log.platform === 'others' && log.customPlatform
+                            ? `${meta.label} (${log.customPlatform})`
+                            : meta.label;
+                          return (
+                            <li key={log.id} className="flex items-start gap-3 text-sm">
+                              <span
+                                className="font-mono tabular-nums font-semibold w-8 text-right shrink-0"
+                                style={{ color: meta.color }}
+                              >
+                                {log.count}Q
+                              </span>
+                              <div className="min-w-0">
+                                <span className="text-text-main font-medium">{label}</span>
+                                {log.notes && (
+                                  <p className="text-xs text-text-muted mt-0.5 truncate">{log.notes}</p>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </div>
                   )}
 
