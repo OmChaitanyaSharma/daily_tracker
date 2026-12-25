@@ -13,6 +13,7 @@ const Habits = lazy(() => import('./pages/Habits').then(m => ({ default: m.Habit
 const ProductivityHabits = lazy(() => import('./pages/ProductivityHabits').then(m => ({ default: m.ProductivityHabits })));
 const ExerciseTracking = lazy(() => import('./pages/ExerciseTracking').then(m => ({ default: m.ExerciseTracking })));
 const StudyTracking = lazy(() => import('./pages/StudyTracking').then(m => ({ default: m.StudyTracking })));
+const CodingQuestions = lazy(() => import('./pages/CodingQuestions').then(m => ({ default: m.CodingQuestions })));
 const Goals = lazy(() => import('./pages/Goals').then(m => ({ default: m.Goals })));
 const Planner = lazy(() => import('./pages/Planner').then(m => ({ default: m.Planner })));
 const EndOfYearGoals = lazy(() => import('./pages/EndOfYearGoals').then(m => ({ default: m.EndOfYearGoals })));
@@ -65,6 +66,7 @@ export default function App() {
             <Route path="habits/productivity" element={<Suspense fallback={<RouteFallback />}><ProductivityHabits /></Suspense>} />
             <Route path="habits/health" element={<Suspense fallback={<RouteFallback />}><ExerciseTracking /></Suspense>} />
             <Route path="habits/study" element={<Suspense fallback={<RouteFallback />}><StudyTracking /></Suspense>} />
+            <Route path="habits/coding" element={<Suspense fallback={<RouteFallback />}><CodingQuestions /></Suspense>} />
             <Route path="goals" element={<Suspense fallback={<RouteFallback />}><Goals /></Suspense>} />
             <Route path="planner" element={<Suspense fallback={<RouteFallback />}><Planner /></Suspense>} />
             <Route path="goals/end-of-year" element={<Suspense fallback={<RouteFallback />}><EndOfYearGoals /></Suspense>} />

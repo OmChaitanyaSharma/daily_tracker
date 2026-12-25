@@ -1,7 +1,31 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckSquare, HeartPulse, GraduationCap, ArrowLeft, ArrowUpRight } from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { CheckSquare, HeartPulse, GraduationCap, Code2, ArrowLeft, ArrowUpRight } from 'lucide-react';
+import { db } from '../db';
+import { getTodayStr } from '../utils/dateUtils';
 
 export function Habits() {
+  const todayStr = getTodayStr();
+  const monthStartStr = format(startOfMonth(new Date()), 'yyyy-MM-dd');
+  const monthEndStr = format(endOfMonth(new Date()), 'yyyy-MM-dd');
+
+  const monthCodingLogs = useLiveQuery(
+    () => db.codingLogs.where('date').between(monthStartStr, monthEndStr, true, true).toArray(),
+    [monthStartStr, monthEndStr]
+  ) || [];
+
+  const todayQuestions = useMemo(
+    () => monthCodingLogs.filter(l => l.date === todayStr).reduce((sum, l) => sum + (l.count || 0), 0),
+    [monthCodingLogs, todayStr]
+  );
+
+  const monthQuestions = useMemo(
+    () => monthCodingLogs.reduce((sum, l) => sum + (l.count || 0), 0),
+    [monthCodingLogs]
+  );
+
   return (
     <div className="max-w-4xl mx-auto pb-24 animate-fade-in space-y-10 sm:space-y-14">
       <header className="flex items-center gap-4 sm:gap-6 border-b border-border-subtle pb-6">
@@ -15,7 +39,7 @@ export function Habits() {
         </div>
       </header>
 
-      {/* Editorial 3-Tile Hub Layout */}
+      {/* Editorial Hub Layout */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
         {/* Tile 1: Daily Habits */}
         <Link to="/habits/productivity" className="block group">
@@ -59,27 +83,48 @@ export function Habits() {
           </div>
         </Link>
 
-        {/* Tile 3: Study, Deep Work & Coding Questions (Full-width feature anchor) */}
+        {/* Tile 3: Study, Deep Work & Coding (Full-width) */}
         <Link to="/habits/study" className="block group md:col-span-2">
           <div className="editorial-card rounded-3xl p-7 sm:p-9 hover-lift tap-press flex flex-col sm:flex-row sm:items-center justify-between gap-6">
             <div className="flex items-start sm:items-center gap-5 sm:gap-6">
-              <div className="w-14 h-14 bg-accent-yellow-bg rounded-2xl text-accent-yellow flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]">
+              <div className="w-14 h-14 bg-accent-blue-bg rounded-2xl text-accent-blue flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]">
                 <GraduationCap size={26} strokeWidth={1.6} />
               </div>
               <div>
-                <div className="flex items-center gap-2.5 mb-1">
-                  <h2 className="text-2xl sm:text-[1.75rem] font-serif text-text-main">Study, Deep Work &amp; Coding</h2>
-                  <span className="px-2 py-0.5 rounded-full bg-accent-yellow-bg text-accent-yellow font-mono text-[10px] font-semibold uppercase tracking-wider">
-                    + Questions Log
-                  </span>
-                </div>
+                <h2 className="text-2xl sm:text-[1.75rem] font-serif text-text-main mb-1">Study &amp; Deep Work</h2>
                 <p className="text-text-muted text-xs sm:text-sm leading-relaxed max-w-xl">
-                  Focus hour graphs, subject categories, and daily coding questions solved across LeetCode, CodeChef, A2OJ Striver, and Others.
+                  Track deep work hours, manage subject categories, and chart monthly focus trends.
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 text-text-muted self-end sm:self-center shrink-0">
               <span className="font-mono text-[11px] tracking-wider opacity-60">03</span>
+              <ArrowUpRight size={18} className="opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+            </div>
+          </div>
+        </Link>
+
+        {/* Tile 4: Coding Questions Log (New Full-width long card inside Habits — no separate top-level section) */}
+        <Link to="/habits/coding" className="block group md:col-span-2">
+          <div className="editorial-card rounded-3xl p-7 sm:p-9 hover-lift tap-press flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div className="flex items-start sm:items-center gap-5 sm:gap-6">
+              <div className="w-14 h-14 bg-accent-yellow-bg rounded-2xl text-accent-yellow flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]">
+                <Code2 size={26} strokeWidth={1.6} />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5 mb-1">
+                  <h2 className="text-2xl sm:text-[1.75rem] font-serif text-text-main">Coding Questions Log</h2>
+                  <span className="px-2.5 py-0.5 rounded-full bg-accent-yellow-bg text-accent-yellow font-mono text-[10px] font-semibold uppercase tracking-wider tabular-nums">
+                    {todayQuestions} Today · {monthQuestions} This Month
+                  </span>
+                </div>
+                <p className="text-text-muted text-xs sm:text-sm leading-relaxed max-w-xl">
+                  Log daily problems solved across LeetCode, CodeChef, A2OJ Striver, and Others with platform splits and history.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 text-text-muted self-end sm:self-center shrink-0">
+              <span className="font-mono text-[11px] tracking-wider opacity-60">04</span>
               <ArrowUpRight size={18} className="opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
             </div>
           </div>

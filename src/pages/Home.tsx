@@ -531,7 +531,7 @@ export function Home() {
                   Today: <span className="font-mono font-semibold text-accent-yellow">{todaysTotalQuestions}</span>
                   <span className="text-text-muted font-normal text-xs ml-1">solved</span>
                 </span>
-                <Link to="/habits/study#coding-questions" className="text-[11px] font-mono text-text-muted hover:text-text-main transition-colors">
+                <Link to="/habits/coding" className="text-[11px] font-mono text-text-muted hover:text-text-main transition-colors">
                   Full log →
                 </Link>
               </p>
