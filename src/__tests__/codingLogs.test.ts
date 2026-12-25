@@ -42,12 +42,14 @@ describe('Coding Questions Tracker', () => {
     expect(await db.codingLogs.count()).toBe(3);
   });
 
-  it('includes codingLogs in backup validation schema', () => {
+  it('includes codingLogs and scheduleSlots in backup validation schema', () => {
     expect(KNOWN_COLLECTIONS).toContain('codingLogs');
+    expect(KNOWN_COLLECTIONS).toContain('scheduleSlots');
     const result = validateBackupPayload({
       _app: 'daily-tracker',
       data: {
-        codingLogs: [{ id: 'c1', date: '2026-12-25', platform: 'leetcode', count: 2, createdAt: '2026-12-25T00:00:00Z' }]
+        codingLogs: [{ id: 'c1', date: '2026-12-25', platform: 'leetcode', count: 2, createdAt: '2026-12-25T00:00:00Z' }],
+        scheduleSlots: [{ id: 's1', startTime: '09:00', endTime: '10:00', title: 'Morning Launch', dayOfWeek: -1 }]
       }
     });
     expect(result.valid).toBe(true);

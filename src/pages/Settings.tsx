@@ -53,7 +53,7 @@ export function Settings() {
         _schemaVersion: 1,
         exportDate: new Date().toISOString(),
         settings: getSettings(),
-        restDaysConfig: localStorage.getItem('rest_days_config_v1'),
+        restDaysConfig: localStorage.getItem('exercise_rest_days') || localStorage.getItem('rest_days_config_v1'),
         dayEntries: await db.dayEntries.toArray(),
         tasks: await db.tasks.toArray(),
         habits: await db.habits.toArray(),
@@ -64,7 +64,8 @@ export function Settings() {
         goalMeasurements: await db.goalMeasurements.toArray(),
         exercises: await db.exercises.toArray(),
         exerciseLogs: await db.exerciseLogs.toArray(),
-        codingLogs: await db.codingLogs.toArray()
+        codingLogs: await db.codingLogs.toArray(),
+        scheduleSlots: await db.scheduleSlots.toArray()
       };
 
       const jsonStr = JSON.stringify(backupData, null, 2);
@@ -139,7 +140,8 @@ export function Settings() {
         db.goalMeasurements,
         db.exercises,
         db.exerciseLogs,
-        db.codingLogs
+        db.codingLogs,
+        db.scheduleSlots
       ], async () => {
         if (Array.isArray(payload.dayEntries)) {
           const valid = sanitizeBackupRecords(payload.dayEntries, 'date');
@@ -192,9 +194,18 @@ export function Settings() {
           if (valid.length > 0) await db.exerciseLogs.bulkAdd(valid as any);
         }
         if (Array.isArray(payload.codingLogs)) {
-          const valid = sanitizeBackupRecords(payload.codingLogs, 'id');
+          const allowedPlatforms = new Set(['leetcode', 'codechef', 'a2oj_striver', 'others']);
+          const valid = sanitizeBackupRecords<any>(payload.codingLogs, 'id').filter(rec => {
+            const count = Number(rec.count);
+            return allowedPlatforms.has(rec.platform) && Number.isInteger(count) && count >= 1 && count <= 200;
+          });
           await db.codingLogs.clear();
-          if (valid.length > 0) await db.codingLogs.bulkAdd(valid as any);
+          if (valid.length > 0) await db.codingLogs.bulkAdd(valid);
+        }
+        if (Array.isArray(payload.scheduleSlots)) {
+          const valid = sanitizeBackupRecords(payload.scheduleSlots, 'id');
+          await db.scheduleSlots.clear();
+          if (valid.length > 0) await db.scheduleSlots.bulkAdd(valid as any);
         }
       });
 
@@ -213,7 +224,7 @@ export function Settings() {
         const configStr = typeof payload.restDaysConfig === 'string'
           ? payload.restDaysConfig
           : JSON.stringify(payload.restDaysConfig);
-        localStorage.setItem('rest_days_config_v1', configStr);
+        localStorage.setItem('exercise_rest_days', configStr);
       }
 
       if (user) {

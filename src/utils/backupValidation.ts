@@ -19,6 +19,7 @@ export const KNOWN_COLLECTIONS = [
   'exercises',
   'exerciseLogs',
   'codingLogs',
+  'scheduleSlots',
   'tasks',
   'dayEntries'
 ] as const;

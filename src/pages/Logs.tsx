@@ -130,7 +130,8 @@ export function Logs() {
         goalMeasurements: await db.goalMeasurements.toArray(),
         exercises: await db.exercises.toArray(),
         exerciseLogs: await db.exerciseLogs.toArray(),
-        codingLogs: await db.codingLogs.toArray()
+        codingLogs: await db.codingLogs.toArray(),
+        scheduleSlots: await db.scheduleSlots.toArray()
       };
 
       const jsonStr = JSON.stringify(backupData, null, 2);

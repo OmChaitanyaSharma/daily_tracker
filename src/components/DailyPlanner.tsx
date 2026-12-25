@@ -35,6 +35,8 @@ const DAYS_OF_WEEK = [
   { id: 0, label: 'Sunday', short: 'Sun' }
 ];
 
+const EMPTY_ARRAY: ScheduleSlot[] = [];
+
 interface DailyPlannerProps {
   currentDate?: string; // YYYY-MM-DD
   embedded?: boolean;   // If used inside Highlight page
@@ -55,7 +57,7 @@ export function DailyPlanner({ currentDate = getTodayStr(), embedded = false }: 
   const [selectedDayTab, setSelectedDayTab] = useState<number>(embedded ? currentDayOfWeek : -1);
 
   // Live query for all schedule slots
-  const allSlots = useLiveQuery(() => db.scheduleSlots.toArray()) ?? [];
+  const allSlots = useLiveQuery(() => db.scheduleSlots.toArray()) ?? EMPTY_ARRAY;
 
   // Auto-seed if completely empty
   useEffect(() => {

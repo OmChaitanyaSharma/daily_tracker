@@ -4,8 +4,6 @@ import { seedWorkoutRoutine } from './utils/exerciseSync';
 import { seedDefaultSchedule } from './utils/scheduleDefaults';
 
 export async function resetAndSeedDatabase() {
-  console.log('Performing final DB reset and seed for Sept 2026...');
-  
   // Clean wipe
   await db.dayEntries.clear();
   await db.tasks.clear();

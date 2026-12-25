@@ -6,10 +6,12 @@ import { db } from '../db';
 import { getTodayStr } from '../utils/dateUtils';
 import { isCurrentSlot, formatTime12h } from '../utils/scheduleDefaults';
 
+const EMPTY_ARRAY: any[] = [];
+
 export function HighlightsHub() {
   const todayStr = getTodayStr();
   const todayEntry = useLiveQuery(() => db.dayEntries.get(todayStr), [todayStr]);
-  const allSlots = useLiveQuery(() => db.scheduleSlots.toArray()) || [];
+  const allSlots = useLiveQuery(() => db.scheduleSlots.toArray()) ?? EMPTY_ARRAY;
 
   const currentDayOfWeek = useMemo(() => new Date().getDay(), []);
 

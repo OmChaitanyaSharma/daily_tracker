@@ -25,6 +25,7 @@ const SYNC_COLLECTIONS = [
   'exercises',
   'exerciseLogs',
   'codingLogs',
+  'scheduleSlots',
   'dayEntries',
   'tasks'
 ] as const;
@@ -64,7 +65,7 @@ export async function uploadLocalToCloud(userId: string, force = false): Promise
       settings.trackingStartDate = getTodayStr();
       saveSettings(settings);
     }
-    const restDaysConfig = localStorage.getItem('rest_days_config_v1');
+    const restDaysConfig = localStorage.getItem('exercise_rest_days') || localStorage.getItem('rest_days_config_v1');
     const cleanSettings = settings ? JSON.parse(JSON.stringify(settings)) : {};
     const cleanRestDays = restDaysConfig ? JSON.parse(restDaysConfig) : null;
     
@@ -141,7 +142,8 @@ export async function downloadCloudToLocal(userId: string, strategy: 'merge' | '
         saveSettings(data.settings);
       }
       if (data.restDaysConfig) {
-        localStorage.setItem('rest_days_config_v1', JSON.stringify(data.restDaysConfig));
+        const serialized = typeof data.restDaysConfig === 'string' ? data.restDaysConfig : JSON.stringify(data.restDaysConfig);
+        localStorage.setItem('exercise_rest_days', serialized);
       }
     }
   } catch (err) {

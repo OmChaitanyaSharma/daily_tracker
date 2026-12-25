@@ -106,4 +106,28 @@ describe('Workout & Exercise Protocol Engine', () => {
       expect(exercises[i].perSetDesc).toBe(expected.perSetDesc);
     });
   });
+
+  it('preserves user custom exercises and deduplicates exact duplicates without regenerating UUIDs', async () => {
+    await seedWorkoutRoutine(true);
+    const original = (await db.exercises.toArray()).sort((a, b) => (a.order || 0) - (b.order || 0));
+    const originalFirstId = original[0].id;
+
+    // Add an exact duplicate of drill #1 and a custom exercise #11
+    await db.exercises.add({ ...original[0], id: 'dup-1' });
+    await db.exercises.add({
+      id: 'custom-11',
+      name: 'Calf Raises',
+      createdAt: new Date().toISOString(),
+      archived: false,
+      order: 11
+    });
+
+    await ensureWorkoutSequenceExact();
+
+    const after = (await db.exercises.toArray()).sort((a, b) => (a.order || 0) - (b.order || 0));
+    expect(after).toHaveLength(11);
+    expect(after.some(e => e.id === 'custom-11')).toBe(true);
+    expect(after.some(e => e.id === originalFirstId)).toBe(true);
+    expect(after.filter(e => e.name === original[0].name)).toHaveLength(1);
+  });
 });

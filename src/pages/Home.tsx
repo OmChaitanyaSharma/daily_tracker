@@ -19,6 +19,8 @@ import { useSound } from '../hooks/useSound';
 import { auth } from '../firebase';
 import { deleteDocumentFromCloud } from '../services/cloudSync';
 
+const EMPTY_ARRAY: any[] = [];
+
 export function Home() {
   const { playSuccess, playClick, playThump } = useSound();
   const { streak, freezesOwned, freezeUsedToday, isLoading: streakLoading } = useStreak();
@@ -43,7 +45,7 @@ export function Home() {
 
   const allScheduleSlots = useLiveQuery(async () => {
     return await db.scheduleSlots.toArray();
-  }) || [];
+  }) ?? EMPTY_ARRAY;
 
   const currentDayOfWeek = useMemo(() => new Date().getDay(), []);
 
@@ -169,7 +171,7 @@ export function Home() {
     if (isNaN(val) || val < 1 || val > 200) return;
 
     await db.codingLogs.add({
-      id: crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 9),
+      id: crypto.randomUUID(),
       date: todayStr,
       platform: quickPlatform,
       count: val,
@@ -189,7 +191,7 @@ export function Home() {
 
     if (val > 0) {
       await db.hourLogs.add({
-        id: crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 9),
+        id: crypto.randomUUID(),
         date: todayStr,
         activity: catName,
         hours: val

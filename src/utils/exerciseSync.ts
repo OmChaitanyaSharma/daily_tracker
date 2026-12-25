@@ -217,7 +217,8 @@ export async function seedWorkoutRoutine(forceReset = true): Promise<void> {
 }
 
 /**
- * Ensures obsolete or duplicate exercises are purged and the 10 drills exist in exact 1-10 sequence.
+ * Ensures the 10 protocol drills exist with perSetDesc and removes exact duplicates
+ * WITHOUT wiping custom exercises added by the user or regenerating existing UUIDs.
  */
 export async function ensureWorkoutSequenceExact(): Promise<void> {
   if (inFlightSeedPromise) return inFlightSeedPromise;
@@ -225,12 +226,49 @@ export async function ensureWorkoutSequenceExact(): Promise<void> {
   inFlightSeedPromise = (async () => {
     await db.transaction('rw', db.exercises, async () => {
       const existing = await db.exercises.toArray();
-      const active = existing.filter(e => !e.archived).sort((a, b) => (a.order || 0) - (b.order || 0));
 
-      const isExact = active.length === WORKOUT_EXERCISES.length &&
-        WORKOUT_EXERCISES.every((w, i) => active[i] && active[i].name === w.name && Boolean(active[i].perSetDesc));
+      // Case 1: Fresh database -> seed all 10 drills
+      if (existing.length === 0) {
+        const createdAt = new Date().toISOString();
+        const exercisesToSeed: Exercise[] = WORKOUT_EXERCISES.map(w => ({
+          id: crypto.randomUUID(),
+          name: w.name,
+          createdAt,
+          archived: false,
+          difficulty: w.difficulty,
+          trackingType: w.trackingType,
+          category: w.category,
+          targetSets: w.targetSets,
+          targetReps: w.targetReps,
+          perSetDesc: w.perSetDesc,
+          targetRepsNumeric: w.targetRepsNumeric,
+          restTime: w.restTime,
+          execution: w.execution,
+          order: w.order
+        }));
+        await db.exercises.bulkAdd(exercisesToSeed);
+        return;
+      }
 
-      if (!isExact) {
+      // Case 2: Deduplicate exact duplicate entries by (name + order), keeping first UUID so logs remain linked
+      const seen = new Set<string>();
+      const duplicateIds: string[] = [];
+      for (const ex of existing) {
+        const key = `${ex.order ?? ''}|${ex.name.toLowerCase().trim()}`;
+        if (seen.has(key)) {
+          duplicateIds.push(ex.id);
+        } else {
+          seen.add(key);
+        }
+      }
+      if (duplicateIds.length > 0) {
+        await db.exercises.bulkDelete(duplicateIds);
+      }
+
+      // Case 3: Upgrade only if legacy pre-protocol exercises exist (none have perSetDesc)
+      const remaining = existing.filter(e => !duplicateIds.includes(e.id));
+      const hasAnyProtocolDrill = remaining.some(e => Boolean(e.perSetDesc));
+      if (!hasAnyProtocolDrill) {
         await db.exercises.clear();
         const createdAt = new Date().toISOString();
         const exercisesToSeed: Exercise[] = WORKOUT_EXERCISES.map(w => ({

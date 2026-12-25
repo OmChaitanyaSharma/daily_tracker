@@ -6,6 +6,8 @@ import { CheckSquare, HeartPulse, GraduationCap, Code2, ArrowLeft, ArrowUpRight 
 import { db } from '../db';
 import { getTodayStr } from '../utils/dateUtils';
 
+const EMPTY_ARRAY: any[] = [];
+
 export function Habits() {
   const todayStr = getTodayStr();
   const monthStartStr = format(startOfMonth(new Date()), 'yyyy-MM-dd');
@@ -14,7 +16,7 @@ export function Habits() {
   const monthCodingLogs = useLiveQuery(
     () => db.codingLogs.where('date').between(monthStartStr, monthEndStr, true, true).toArray(),
     [monthStartStr, monthEndStr]
-  ) || [];
+  ) ?? EMPTY_ARRAY;
 
   const todayQuestions = useMemo(
     () => monthCodingLogs.filter(l => l.date === todayStr).reduce((sum, l) => sum + (l.count || 0), 0),
